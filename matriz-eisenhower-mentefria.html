@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matriz de Eisenhower</title>
+<style>
+/* VOICE: herramienta diaria de operaciones con la identidad de MENTE FRIA: sobria, acero y hielo.
+   IDEA: el tablero de cuatro cuadrantes como un panel de control del sitio: banda oscura arriba, tarjetas blancas finas.
+   PICTURE: la matriz misma; frío y calor marcan lo urgente (calor) frente a lo que se planea (hielo).
+   COLOUR and TYPE: tokens de mentefria.com (m-ink, grad-ink, m-blue, m-heat, line-1); Aileron con fallback Helvetica.
+   LAYOUT: banda de estado oscura, filtros en píldora, matriz 2x2, meses en tarjetas; una columna en teléfono. */
+:root{color-scheme:light dark;
+ --m-ink:#0e1013;--m-graphite:#21252b;--m-blue:#5b9bd5;--m-blue-400:#8fbee6;--m-blue-600:#4a86c4;--m-blue-glow:#5b9bd56b;--m-heat:#e05c45;--destructive:#e40014;
+ --bg:light-dark(#ffffff,#0e1013);--panel:light-dark(#f7f9fa,#16191d);--card:light-dark(#ffffff,#121519);--ink:light-dark(#0b0c0e,#ffffff);
+ --mute:light-dark(#0e10139e,#ffffffa8);--subtle:light-dark(#0e101366,#ffffff6b);--line:light-dark(#d9dde2,#ffffff24);--line-1:light-dark(#0e10131f,#ffffff1a);
+ --brand:var(--m-ink);
+ --q1:light-dark(#fdf0ed,#2a1a17);--q1i:light-dark(#b8432f,#ff9a87);--q2:light-dark(#eef5fc,#15222f);--q2i:light-dark(#3a72aa,#8fbee6);
+ --q3:light-dark(#f3f5f7,#1b1f24);--q3i:light-dark(#3a3f45,#d2d7dd);--q4:light-dark(#f7f9fa,#16191d);--q4i:light-dark(#5c636c,#a7aeb6);
+ --grad-ink:linear-gradient(180deg,#16191d 0%,#08090b 100%);--ease:cubic-bezier(.16,1,.3,1);
+ --font:"Aileron","Helvetica Neue",Helvetica,Arial,ui-sans-serif,system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) clamp(20px,4vw,56px)}
+header.band{background:var(--grad-ink);color:#fff;position:relative;overflow:hidden;padding-bottom:26px}
+header.band::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 80% 0%,#5b9bd533 0%,#08090b00 60%);pointer-events:none}
+.top{position:relative;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;max-width:1280px;margin:auto}
+.kick{display:block;font-size:11px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:var(--m-blue-400);margin-bottom:12px}
+h1{font-size:clamp(34px,5vw,56px);line-height:.98;margin:0;font-weight:400;letter-spacing:-.04em;text-wrap:balance}
+.sub{margin:12px 0 0;color:#ffffffa8}
+.day{text-align:right}.day span{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#ffffff6b}
+.day b{font-size:clamp(30px,4vw,44px);font-weight:400;letter-spacing:-.035em;display:block;line-height:1.05;margin-top:6px}
+.day small{color:#ffffffa8;font-size:13px}
+.bar{height:6px;border-radius:100px;background:#ffffff24;overflow:hidden;width:240px;margin:10px 0 6px auto}.bar i{display:block;height:100%;background:var(--m-blue);border-radius:100px}
+.status{position:relative;max-width:1280px;margin:20px auto 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;color:#ffffffa8}
+.status a{color:#fff;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;text-underline-offset:4px}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line-1);border-radius:12px;min-height:44px;padding:0 14px;transition:border-color .25s,box-shadow .25s,background .25s,color .25s,transform .25s}
+select:focus,input:focus{outline:none;border-color:var(--m-blue);box-shadow:0 0 0 3px var(--m-blue-glow)}
+button{cursor:pointer;font:600 12px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;border-radius:100px;padding:0 22px;border:1.5px solid transparent}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--m-blue);outline-offset:3px}
+header button{background:transparent;color:#fff;border-color:#ffffff3d}header button:hover{background:#fff;color:var(--m-ink);border-color:#fff}
+main{max-width:1280px;margin:auto}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 22px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:transparent;color:var(--ink);border-color:var(--line)}.chips button:hover{border-color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--m-ink);color:#fff;border-color:var(--m-ink)}
+:root[data-theme=dark] .chips button[aria-pressed=true]{background:#fff;color:var(--m-ink);border-color:#fff}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+#days{width:72px;text-align:center}#q{flex:1 1 220px}
+input[type=checkbox]{accent-color:var(--m-blue)}
+.mx{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:14px}
+.ax{font-size:11px;font-weight:600;letter-spacing:.22em;color:var(--subtle);text-align:center}
+.axv{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:center}
+.q{border-radius:14px;padding:22px;display:flex;flex-direction:column;min-height:280px;border:1px solid var(--line-1)}
+.q h2{font-size:22px;font-weight:400;letter-spacing:-.02em;-webkit-text-stroke:.5px currentColor;margin:0;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.q h2 span{font-size:34px;letter-spacing:-.04em}
+.q p.hint{margin:4px 0 14px;font-size:13.5px;color:var(--mute)}
+.q1{background:var(--q1)}.q1 h2{color:var(--q1i)}.q2{background:var(--q2)}.q2 h2{color:var(--q2i)}.q3{background:var(--q3)}.q3 h2{color:var(--q3i)}.q4{background:var(--q4)}.q4 h2{color:var(--q4i)}
+.list{display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:460px;padding:2px}
+.t{background:var(--card);border-radius:14px;padding:14px 16px;border:1px solid var(--line-1);transition:transform .5s var(--ease),box-shadow .5s var(--ease)}
+.t:hover{transform:translateY(-2px);box-shadow:0 24px 48px -24px rgba(8,9,11,.3)}
+.t.done{opacity:.55}.t.done .tx{text-decoration:line-through}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--mute);align-items:center}
+.id{font-weight:600;color:var(--ink);letter-spacing:.06em}
+.due{white-space:nowrap;font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;border-radius:100px;padding:4px 9px;background:var(--panel);color:var(--mute)}
+.due.late{background:var(--m-heat);color:#fff}.due.soon{background:var(--m-ink);color:#fff}
+:root[data-theme=dark] .due.soon{background:var(--m-blue);color:var(--m-ink)}
+.tx{margin:6px 0 8px;font-size:15px;line-height:1.45}
+.act{display:flex;flex-wrap:wrap;gap:6px}.act select{min-height:38px;font-size:13px;padding:0 10px;border-radius:100px}
+.empty{font-size:13.5px;color:var(--subtle);padding:12px}
+h3{font-size:clamp(28px,3.4vw,44px);font-weight:400;letter-spacing:-.035em;line-height:1;-webkit-text-stroke:.5px currentColor;margin:56px 0 0}
+.lede{margin:12px 0 22px;color:var(--mute);max-width:52ch}
+.months{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.m{background:var(--card);border:1px solid var(--line-1);border-radius:14px;padding:22px}
+.m h4{margin:0;font-size:20px;font-weight:400;letter-spacing:-.02em;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.m h4 small{color:var(--mute);font-size:11px;font-weight:600;letter-spacing:.12em;white-space:nowrap}
+.m .bar{width:100%;margin:12px 0 12px;background:var(--panel)}.m .bar i{background:var(--m-blue)}
+.m ul{list-style:none;margin:0;padding:0;font-size:13.5px;max-height:300px;overflow:auto}.m li{padding:8px 0;border-top:1px solid var(--line-1);display:grid;grid-template-columns:auto 1fr;gap:10px;color:var(--mute)}
+.m li b{white-space:nowrap;color:var(--ink);font-weight:600}
+.msg{border-radius:14px;padding:14px 16px;background:var(--q2);border:1px solid var(--line-1);margin-bottom:16px;display:none;font-size:14.5px}.msg.on{display:block}
+.msg button{margin-left:10px;background:var(--m-ink);color:#fff}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--m-ink);color:#fff;padding:12px 20px;border-radius:100px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;box-shadow:0 10px 30px rgba(8,9,11,.3)}.toast.on{opacity:1}
+footer{font-size:12.5px;color:var(--subtle);max-width:1280px;margin:auto}
+.cfg{background:var(--card);border:1px solid var(--line-1);border-radius:14px;padding:28px;margin-bottom:22px;display:grid;gap:12px;max-width:760px}.cfg[hidden]{display:none}
+.cfg h2{margin:0;font-size:22px;font-weight:400;letter-spacing:-.02em;-webkit-text-stroke:.5px currentColor}.cfg ol{margin:0;padding-left:20px;color:var(--mute);font-size:14.5px}
+.cfg label{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.cfg button[type=submit]{background:var(--m-ink);color:#fff}.cfg button[type=submit]:hover{background:var(--m-blue);box-shadow:0 8px 30px var(--m-blue-glow)}
+.cfg button[type=button]{background:transparent;border-color:currentColor}
+.ro{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;border-radius:100px;padding:5px 10px;background:var(--panel);color:var(--mute)}
+@media(max-width:700px){.mx{grid-template-columns:minmax(0,1fr)}.ax{display:none}.day{text-align:left}.bar{width:100%;margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="band">
+ <div class="top">
+  <div><span class="kick">MENTE FRIA · Operaciones</span><h1>Matriz de Eisenhower</h1><p class="sub">Plan de 90 días en Operaciones</p></div>
+  <div class="day"><span>Periodo de prueba</span><b id="dayN">Día –</b><div class="bar"><i id="dayBar" style="width:0"></i></div><small id="dayTxt"></small></div>
+ </div>
+ <div class="status"><span id="sync">Sin fuente de datos.</span><button id="reload" type="button">Actualizar</button><button id="cfgBtn" type="button">Configurar hoja</button><a id="editLink" href="#" hidden>Editar en Google Sheets</a></div>
+</header>
+<main class="band">
+ <div class="msg" id="msg"></div>
+ <form class="cfg" id="cfg" hidden>
+  <h2>Conectar con tu hoja de Google</h2>
+  <ol>
+   <li>En tu hoja: <b>Archivo → Compartir → Publicar en la Web</b>.</li>
+   <li>Elige la pestaña <b>Tareas</b> y el formato <b>Valores separados por comas (.csv)</b>. Pulsa Publicar y copia el enlace.</li>
+   <li>Pégalo aquí. Se guarda solo en este navegador; no queda en el código ni en GitHub.</li>
+  </ol>
+  <label for="csvUrl">Enlace CSV publicado de la pestaña Tareas</label>
+  <input id="csvUrl" type="url" required placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?gid=1&amp;single=true&amp;output=csv">
+  <label for="editUrl">Enlace para editar la hoja (opcional)</label>
+  <input id="editUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit">
+  <div class="act"><button type="submit">Guardar y cargar</button><button type="button" id="cfgClear">Olvidar en este navegador</button></div>
+ </form>
+ <div class="ctl">
+  <div class="chips" id="months"></div>
+  <input id="q" type="search" placeholder="Buscar tarea o persona" aria-label="Buscar tarea o persona">
+  <label>Urgente si vence en <input id="days" type="number" min="1" max="60" value="7" aria-label="Días para considerar urgente"> días</label>
+  <label><input id="showDone" type="checkbox" style="min-height:auto;width:20px;height:20px;padding:0"> Ver hechas</label>
+ </div>
+ <div class="mx" id="mx">
+  <div></div><div class="ax">URGENTE</div><div class="ax">NO URGENTE</div>
+  <div class="ax axv">IMPORTANTE</div>
+  <section class="q q1"><h2>1. Hacer ya <span id="c1">0</span></h2><p class="hint">Importante y urgente: hoy o esta semana.</p><div class="list" id="l1"></div></section>
+  <section class="q q2"><h2>2. Planear <span id="c2">0</span></h2><p class="hint">Importante, sin prisa: ponle fecha en tu agenda.</p><div class="list" id="l2"></div></section>
+  <div class="ax axv">NO IMPORTANTE</div>
+  <section class="q q3"><h2>3. Delegar <span id="c3">0</span></h2><p class="hint">Urgente pero no clave: pásala a quien corresponde y da seguimiento.</p><div class="list" id="l3"></div></section>
+  <section class="q q4"><h2>4. Posponer <span id="c4">0</span></h2><p class="hint">Ni urgente ni clave: revísala cuando se acerque su fecha.</p><div class="list" id="l4"></div></section>
+ </div>
+ <h3>Pendientes de los próximos meses</h3>
+ <p class="lede">Avance por mes y lo que falta, ordenado por fecha límite.</p>
+ <div class="months" id="mm"></div>
+</main>
+<footer class="band">Importante = prioridad Alta. Urgente = vence dentro de los días que elijas o ya venció. Esta página solo lee: para cambiar estado o prioridad, edítalo en la pestaña Tareas de tu hoja. Google actualiza el CSV publicado cada pocos minutos y la página lo vuelve a leer cada 2 minutos.</footer>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const START=new Date(2026,11,1),TRIAL=90;
+const MES={ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,oct:9,nov:10,dic:11};
+const MONTHS=['Diciembre','Enero','Febrero','Marzo','Sin fecha'];
+const ESTADOS=['Pendiente','En curso','Hecho','Bloqueado'],PRIOS=['Alta','Media','Baja'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tasks=[],month='Todos';
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+function parseDate(s){if(!s)return null;s=String(s).trim();let m=s.match(/^(\d{1,2})[-\/ ]([a-záé]{3})[a-z.]*[-\/ ](\d{4})$/i);if(m&&MES[m[2].toLowerCase()]!=null)return new Date(+m[3],MES[m[2].toLowerCase()],+m[1]);m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]);m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)return new Date(+m[3],m[1]-1,+m[2]);return null}
+function parseCSV(text){const rows=[];let row=[],f='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}if(f!==''||row.length){row.push(f);rows.push(row)}return rows}
+function load(vals){const rows=vals.slice(1);tasks=rows.map((r,i)=>({row:i+2,id:r[0]||'',mes:r[1]||'Sin fecha',fecha:r[3]||'',d:parseDate(r[3]),frente:r[4]||'',tarea:r[5]||'',con:r[6]||'',prio:r[7]||'Media',estado:r[9]||'Pendiente'})).filter(t=>t.id);render()}
+function quad(t){const days=+$('days').value||7;const imp=t.prio==='Alta';const urg=t.d&&(t.d-today())/864e5<=days;return imp?(urg?1:2):(urg?3:4)}
+function dueLabel(t){if(!t.d)return['Sin fecha',''];const n=Math.round((t.d-today())/864e5);const f=t.d.toLocaleDateString('es-MX',{day:'numeric',month:'short'});if(t.estado==='Hecho')return[f,''];if(n<0)return['Vencida '+f,'late'];if(n===0)return['Hoy','late'];if(n<=7)return[(n===1?'Mañana':'En '+n+' días'),'soon'];return[f,'']}
+function card(t){const[dl,dc]=dueLabel(t);
+return `<article class="t${t.estado==='Hecho'?' done':''}"><div class="meta"><span class="id">${esc(t.id)}</span><span class="due ${dc}">${esc(dl)}</span><span>${esc(t.frente)}</span></div><p class="tx">${esc(t.tarea)}</p><div class="meta">Con: ${esc(t.con)}</div><div class="act" style="margin-top:8px"><span class="ro">${esc(t.estado)}</span><span class="ro">Prioridad ${esc(t.prio.toLowerCase())}</span></div></article>`}
+function visible(t){const q=$('q').value.trim().toLowerCase();if(month!=='Todos'&&t.mes!==month)return false;if(q&&!(t.tarea+' '+t.con+' '+t.id+' '+t.frente).toLowerCase().includes(q))return false;return true}
+function render(){
+ $('months').innerHTML=['Todos',...MONTHS].map(m=>`<button type="button" aria-pressed="${m===month}" data-m="${m}">${m}</button>`).join('');
+ const show=$('showDone').checked;const L={1:[],2:[],3:[],4:[]};
+ tasks.filter(visible).filter(t=>show||t.estado!=='Hecho').sort((a,b)=>(a.d||9e15)-(b.d||9e15)).forEach(t=>L[quad(t)].push(t));
+ for(const k of[1,2,3,4]){$('c'+k).textContent=L[k].length;$('l'+k).innerHTML=L[k].length?L[k].map(card).join(''):'<div class="empty">Nada en este cuadrante.</div>'}
+ $('mm').innerHTML=MONTHS.map(m=>{const all=tasks.filter(t=>t.mes===m);if(!all.length)return'';const done=all.filter(t=>t.estado==='Hecho').length;const pend=all.filter(t=>t.estado!=='Hecho').sort((a,b)=>(a.d||9e15)-(b.d||9e15));const pct=Math.round(done/all.length*100);
+ return `<div class="m"><h4>${m}<small>${done} de ${all.length} · ${pct}%</small></h4><div class="bar"><i style="width:${pct}%"></i></div><ul>${pend.length?pend.map(t=>`<li><b>${esc(t.id)}</b><span>${t.d?esc(t.d.toLocaleDateString('es-MX',{day:'numeric',month:'short'}))+' · ':''}${esc(t.tarea)}</span></li>`).join(''):'<li><span>Todo hecho.</span></li>'}</ul></div>`}).join('');
+}
+function trial(){const n=Math.floor((today()-START)/864e5)+1;const d=Math.max(0,Math.min(TRIAL,n));$('dayN').textContent=n>TRIAL?'Prueba concluida':'Día '+d+' de '+TRIAL;$('dayBar').style.width=(d/TRIAL*100)+'%';const end=new Date(START);end.setDate(end.getDate()+TRIAL-1);const left=Math.max(0,Math.round((end-today())/864e5));$('dayTxt').textContent=left?('Faltan '+left+' días · termina el '+end.toLocaleDateString('es-MX',{day:'numeric',month:'long'})):''}
+function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+function msg(s,btn){const m=$('msg');if(!s){m.classList.remove('on');return}m.innerHTML='';const p=document.createElement('span');p.textContent=s;m.appendChild(p);if(btn){const b=document.createElement('button');b.type='button';b.textContent=btn.label;b.style.marginLeft='10px';b.onclick=btn.fn;m.appendChild(b)}m.classList.add('on')}
+const KEY='mf-matriz-csv',KEY2='mf-matriz-edit';
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+let src='',timer=null;
+function okUrl(u){try{const x=new URL(u);return x.protocol==='https:'&&/(^|\.)google\.com$|googleusercontent\.com$/.test(x.hostname)}catch(e){return false}}
+function setEdit(u){const a=$('editLink');if(u&&okUrl(u)){a.href=u;a.hidden=false}else a.hidden=true}
+async function fetchNow(){if(!src){$('cfg').hidden=false;$('sync').textContent='Sin fuente de datos.';return}
+ $('sync').textContent='Cargando…';
+ try{const r=await fetch(src+(src.includes('?')?'&':'?')+'_='+Date.now(),{cache:'no-store'});
+  if(!r.ok)throw new Error('http '+r.status);const txt=await r.text();
+  if(/^\s*<(!doctype|html)/i.test(txt))throw new Error('html');
+  const v=parseCSV(txt);if(!v.length||!/^id$/i.test((v[0][0]||'').trim()))throw new Error('formato');
+  msg('');load(v);$('sync').textContent='Actualizado desde tu hoja · '+new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+ }catch(e){const m=String(e.message);
+  msg(m==='html'||m.startsWith('http 4')?'Google no devolvió el CSV. Revisa que la pestaña Tareas siga publicada en la Web como .csv y que el enlace sea el correcto.':m==='formato'?'El CSV no parece ser la pestaña Tareas (la primera columna debe llamarse ID).':'No se pudo leer la hoja. Revisa tu conexión; se reintenta en 2 minutos.',{label:'Revisar enlace',fn:()=>{$('cfg').hidden=false}});
+  $('sync').textContent=tasks.length?'Mostrando la última versión cargada.':'Sin datos.'}}
+function start(){clearInterval(timer);fetchNow();timer=setInterval(()=>{if(!document.hidden)fetchNow()},120000)}
+$('cfg').addEventListener('submit',e=>{e.preventDefault();const u=$('csvUrl').value.trim(),ed=$('editUrl').value.trim();if(!okUrl(u)){msg('El enlace debe ser de docs.google.com y empezar con https://');return}src=u;store.set(KEY,u);store.set(KEY2,okUrl(ed)?ed:'');setEdit(ed);$('cfg').hidden=true;start()});
+$('cfgClear').addEventListener('click',()=>{store.set(KEY,'');store.set(KEY2,'');src='';tasks=[];$('csvUrl').value='';$('editUrl').value='';setEdit('');render();$('cfg').hidden=false;$('sync').textContent='Sin fuente de datos.'});
+$('cfgBtn').addEventListener('click',()=>{$('cfg').hidden=!$('cfg').hidden});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&src)fetchNow()});
+document.addEventListener('change',e=>{if(e.target.id==='showDone')render()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){month=b.dataset.m;render()}});
+$('q').addEventListener('input',render);$('days').addEventListener('input',render);$('reload').addEventListener('click',fetchNow);
+trial();render();
+{const p=new URLSearchParams(location.search).get('csv');src=(p&&okUrl(p))?p:store.get(KEY);const ed=store.get(KEY2);$('csvUrl').value=src;$('editUrl').value=ed;setEdit(ed);if(src)start();else{$('cfg').hidden=false}}
+
+}
+</script></body></html>
