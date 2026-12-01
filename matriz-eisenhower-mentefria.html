@@ -94,23 +94,10 @@ footer{font-size:12.5px;color:var(--subtle);max-width:1280px;margin:auto}
   <div><span class="kick">MENTE FRIA · Operaciones</span><h1>Matriz de Eisenhower</h1><p class="sub">Plan de 90 días en Operaciones</p></div>
   <div class="day"><span>Periodo de prueba</span><b id="dayN">Día –</b><div class="bar"><i id="dayBar" style="width:0"></i></div><small id="dayTxt"></small></div>
  </div>
- <div class="status"><span id="sync">Sin fuente de datos.</span><button id="reload" type="button">Actualizar</button><button id="cfgBtn" type="button">Configurar hoja</button><a id="editLink" href="#" hidden>Editar en Google Sheets</a></div>
+ <div class="status"><span id="sync">Sin conectar.</span><button id="signin" type="button">Entrar con Google</button><button id="reload" type="button" hidden>Actualizar</button><button id="signout" type="button" hidden>Salir</button><a id="sheetLink" href="https://docs.google.com/spreadsheets/d/1-ZLoiWwdu_YZeqJBew9j4TVIROrU6jRKNmsFUFIq1ZM/edit">Abrir la hoja</a></div>
 </header>
 <main class="band">
  <div class="msg" id="msg"></div>
- <form class="cfg" id="cfg" hidden>
-  <h2>Conectar con tu hoja de Google</h2>
-  <ol>
-   <li>En tu hoja: <b>Archivo → Compartir → Publicar en la Web</b>.</li>
-   <li>Elige la pestaña <b>Tareas</b> y el formato <b>Valores separados por comas (.csv)</b>. Pulsa Publicar y copia el enlace.</li>
-   <li>Pégalo aquí. Se guarda solo en este navegador; no queda en el código ni en GitHub.</li>
-  </ol>
-  <label for="csvUrl">Enlace CSV publicado de la pestaña Tareas</label>
-  <input id="csvUrl" type="url" required placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?gid=1&amp;single=true&amp;output=csv">
-  <label for="editUrl">Enlace para editar la hoja (opcional)</label>
-  <input id="editUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit">
-  <div class="act"><button type="submit">Guardar y cargar</button><button type="button" id="cfgClear">Olvidar en este navegador</button></div>
- </form>
  <div class="ctl">
   <div class="chips" id="months"></div>
   <input id="q" type="search" placeholder="Buscar tarea o persona" aria-label="Buscar tarea o persona">
@@ -130,25 +117,30 @@ footer{font-size:12.5px;color:var(--subtle);max-width:1280px;margin:auto}
  <p class="lede">Avance por mes y lo que falta, ordenado por fecha límite.</p>
  <div class="months" id="mm"></div>
 </main>
-<footer class="band">Importante = prioridad Alta. Urgente = vence dentro de los días que elijas o ya venció. Esta página solo lee: para cambiar estado o prioridad, edítalo en la pestaña Tareas de tu hoja. Google actualiza el CSV publicado cada pocos minutos y la página lo vuelve a leer cada 2 minutos.</footer>
+<footer class="band">Importante = prioridad Alta. Urgente = vence dentro de los días que elijas o ya venció. Entras con tu cuenta de Google; la página lee y guarda directo en la pestaña Tareas de tu hoja, que sigue privada. Se actualiza sola cada 2 minutos.</footer>
 <div class="toast" id="toast" role="status"></div>
 <script>
 {
+/* ---- Configuración ----
+   CLIENT_ID: ID de cliente OAuth (Google Cloud → Credenciales → Aplicación web, origen https://axchelote.github.io). Es público por diseño.
+   SID: ID de la hoja de Google (la parte entre /d/ y /edit en su enlace). Sin acceso a la hoja, nadie puede leerla con este ID. */
+const CLIENT_ID='372188345291-9e97apaul3bmvpa25h30p33darfunap2.apps.googleusercontent.com';
+const SID='1-ZLoiWwdu_YZeqJBew9j4TVIROrU6jRKNmsFUFIq1ZM',RANGE='Tareas!A1:K300',SCOPE='https://www.googleapis.com/auth/spreadsheets';
+const API='https://sheets.googleapis.com/v4/spreadsheets/'+SID+'/values/';
 const START=new Date(2026,11,1),TRIAL=90;
 const MES={ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,oct:9,nov:10,dic:11};
 const MONTHS=['Diciembre','Enero','Febrero','Marzo','Sin fecha'];
 const ESTADOS=['Pendiente','En curso','Hecho','Bloqueado'],PRIOS=['Alta','Media','Baja'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let tasks=[],month='Todos';
+let tasks=[],month='Todos',saving=new Set(),token=null,tokenExp=0,tc=null,timer=null;
 const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 function parseDate(s){if(!s)return null;s=String(s).trim();let m=s.match(/^(\d{1,2})[-\/ ]([a-záé]{3})[a-z.]*[-\/ ](\d{4})$/i);if(m&&MES[m[2].toLowerCase()]!=null)return new Date(+m[3],MES[m[2].toLowerCase()],+m[1]);m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]);m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)return new Date(+m[3],m[1]-1,+m[2]);return null}
-function parseCSV(text){const rows=[];let row=[],f='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}if(f!==''||row.length){row.push(f);rows.push(row)}return rows}
 function load(vals){const rows=vals.slice(1);tasks=rows.map((r,i)=>({row:i+2,id:r[0]||'',mes:r[1]||'Sin fecha',fecha:r[3]||'',d:parseDate(r[3]),frente:r[4]||'',tarea:r[5]||'',con:r[6]||'',prio:r[7]||'Media',estado:r[9]||'Pendiente'})).filter(t=>t.id);render()}
 function quad(t){const days=+$('days').value||7;const imp=t.prio==='Alta';const urg=t.d&&(t.d-today())/864e5<=days;return imp?(urg?1:2):(urg?3:4)}
 function dueLabel(t){if(!t.d)return['Sin fecha',''];const n=Math.round((t.d-today())/864e5);const f=t.d.toLocaleDateString('es-MX',{day:'numeric',month:'short'});if(t.estado==='Hecho')return[f,''];if(n<0)return['Vencida '+f,'late'];if(n===0)return['Hoy','late'];if(n<=7)return[(n===1?'Mañana':'En '+n+' días'),'soon'];return[f,'']}
-function card(t){const[dl,dc]=dueLabel(t);
-return `<article class="t${t.estado==='Hecho'?' done':''}"><div class="meta"><span class="id">${esc(t.id)}</span><span class="due ${dc}">${esc(dl)}</span><span>${esc(t.frente)}</span></div><p class="tx">${esc(t.tarea)}</p><div class="meta">Con: ${esc(t.con)}</div><div class="act" style="margin-top:8px"><span class="ro">${esc(t.estado)}</span><span class="ro">Prioridad ${esc(t.prio.toLowerCase())}</span></div></article>`}
+function card(t){const[dl,dc]=dueLabel(t);const dis=saving.has(t.row)?' disabled':'';
+return `<article class="t${t.estado==='Hecho'?' done':''}"><div class="meta"><span class="id">${esc(t.id)}</span><span class="due ${dc}">${esc(dl)}</span><span>${esc(t.frente)}</span></div><p class="tx">${esc(t.tarea)}</p><div class="meta" style="margin-bottom:8px">Con: ${esc(t.con)}</div><div class="act"><select data-row="${t.row}" data-k="estado" aria-label="Estado de ${esc(t.id)}"${dis}>${ESTADOS.map(e=>`<option${e===t.estado?' selected':''}>${e}</option>`).join('')}</select><select data-row="${t.row}" data-k="prio" aria-label="Prioridad de ${esc(t.id)}"${dis}>${PRIOS.map(e=>`<option value="${e}"${e===t.prio?' selected':''}>Prioridad ${e.toLowerCase()}</option>`).join('')}</select></div></article>`}
 function visible(t){const q=$('q').value.trim().toLowerCase();if(month!=='Todos'&&t.mes!==month)return false;if(q&&!(t.tarea+' '+t.con+' '+t.id+' '+t.frente).toLowerCase().includes(q))return false;return true}
 function render(){
  $('months').innerHTML=['Todos',...MONTHS].map(m=>`<button type="button" aria-pressed="${m===month}" data-m="${m}">${m}</button>`).join('');
@@ -161,31 +153,39 @@ function render(){
 function trial(){const n=Math.floor((today()-START)/864e5)+1;const d=Math.max(0,Math.min(TRIAL,n));$('dayN').textContent=n>TRIAL?'Prueba concluida':'Día '+d+' de '+TRIAL;$('dayBar').style.width=(d/TRIAL*100)+'%';const end=new Date(START);end.setDate(end.getDate()+TRIAL-1);const left=Math.max(0,Math.round((end-today())/864e5));$('dayTxt').textContent=left?('Faltan '+left+' días · termina el '+end.toLocaleDateString('es-MX',{day:'numeric',month:'long'})):''}
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
 function msg(s,btn){const m=$('msg');if(!s){m.classList.remove('on');return}m.innerHTML='';const p=document.createElement('span');p.textContent=s;m.appendChild(p);if(btn){const b=document.createElement('button');b.type='button';b.textContent=btn.label;b.style.marginLeft='10px';b.onclick=btn.fn;m.appendChild(b)}m.classList.add('on')}
-const KEY='mf-matriz-csv',KEY2='mf-matriz-edit';
-const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
-let src='',timer=null;
-function okUrl(u){try{const x=new URL(u);return x.protocol==='https:'&&/(^|\.)google\.com$|googleusercontent\.com$/.test(x.hostname)}catch(e){return false}}
-function setEdit(u){const a=$('editLink');if(u&&okUrl(u)){a.href=u;a.hidden=false}else a.hidden=true}
-async function fetchNow(){if(!src){$('cfg').hidden=false;$('sync').textContent='Sin fuente de datos.';return}
- $('sync').textContent='Cargando…';
- try{const r=await fetch(src+(src.includes('?')?'&':'?')+'_='+Date.now(),{cache:'no-store'});
-  if(!r.ok)throw new Error('http '+r.status);const txt=await r.text();
-  if(/^\s*<(!doctype|html)/i.test(txt))throw new Error('html');
-  const v=parseCSV(txt);if(!v.length||!/^id$/i.test((v[0][0]||'').trim()))throw new Error('formato');
-  msg('');load(v);$('sync').textContent='Actualizado desde tu hoja · '+new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
- }catch(e){const m=String(e.message);
-  msg(m==='html'||m.startsWith('http 4')?'Google no devolvió el CSV. Revisa que la pestaña Tareas siga publicada en la Web como .csv y que el enlace sea el correcto.':m==='formato'?'El CSV no parece ser la pestaña Tareas (la primera columna debe llamarse ID).':'No se pudo leer la hoja. Revisa tu conexión; se reintenta en 2 minutos.',{label:'Revisar enlace',fn:()=>{$('cfg').hidden=false}});
-  $('sync').textContent=tasks.length?'Mostrando la última versión cargada.':'Sin datos.'}}
-function start(){clearInterval(timer);fetchNow();timer=setInterval(()=>{if(!document.hidden)fetchNow()},120000)}
-$('cfg').addEventListener('submit',e=>{e.preventDefault();const u=$('csvUrl').value.trim(),ed=$('editUrl').value.trim();if(!okUrl(u)){msg('El enlace debe ser de docs.google.com y empezar con https://');return}src=u;store.set(KEY,u);store.set(KEY2,okUrl(ed)?ed:'');setEdit(ed);$('cfg').hidden=true;start()});
-$('cfgClear').addEventListener('click',()=>{store.set(KEY,'');store.set(KEY2,'');src='';tasks=[];$('csvUrl').value='';$('editUrl').value='';setEdit('');render();$('cfg').hidden=false;$('sync').textContent='Sin fuente de datos.'});
-$('cfgBtn').addEventListener('click',()=>{$('cfg').hidden=!$('cfg').hidden});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&src)fetchNow()});
-document.addEventListener('change',e=>{if(e.target.id==='showDone')render()});
+function setAuth(on){$('signin').hidden=on;$('reload').hidden=!on;$('signout').hidden=!on}
+function stamp(){$('sync').textContent='Sincronizado con tu hoja de Google · '+new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}
+function expired(){token=null;setAuth(false);clearInterval(timer);$('sync').textContent='La sesión de Google venció.';msg('Tu sesión de Google terminó (dura una hora). Vuelve a entrar para seguir sincronizando; lo que ves es lo último cargado.',{label:'Entrar con Google',fn:signIn})}
+async function api(path,opt={}){if(!token||Date.now()>tokenExp){expired();throw{code:401}}
+ const r=await fetch(API+path,{...opt,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(opt.headers||{})}});
+ if(r.status===401){expired();throw{code:401}}
+ if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status,message:m}}return r.json()}
+function apiErr(e){if(e.code===401)return;if(e.code===403||e.code===404){msg(e.code===404?'No encontré la hoja. Revisa el ID de la hoja en el código de la página.':'Tu cuenta de Google no tiene acceso a esta hoja, o la API de Google Sheets no está activada en el proyecto de Google Cloud. '+(e.message||''));$('sync').textContent='Sin acceso a la hoja.';return}
+ $('sync').textContent=tasks.length?'No se pudo actualizar; mostrando lo último cargado.':'Sin conexión con la hoja.';if(!tasks.length)msg('No se pudo leer la hoja. Revisa tu conexión a internet.',{label:'Reintentar',fn:fetchNow})}
+async function fetchNow(){if(!token){if(tc)signIn();return}$('sync').textContent='Cargando…';
+ try{const j=await api(encodeURIComponent(RANGE));if(!j.values||!j.values.length){msg('La pestaña Tareas está vacía.');return}msg('');load(j.values);stamp()}catch(e){apiErr(e)}}
+async function save(row,k,val){const t=tasks.find(x=>x.row===row);if(!t||!token){toast('Entra con Google para guardar cambios.');render();return}
+ const old=t[k];t[k]=val;saving.add(row);render();const col=k==='estado'?'J':'H';
+ try{await api(encodeURIComponent('Tareas!'+col+row)+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({values:[[val]]})});toast(t.id+': guardado en tu hoja')}
+ catch(e){t[k]=old;if(e.code!==401)toast('No se guardó '+t.id+'. Inténtalo de nuevo.')}
+ finally{saving.delete(row);render()}}
+function onToken(r){if(r.error){$('sync').textContent='No se completó el inicio de sesión.';msg(r.error==='access_denied'?'Para ver tus tareas hay que permitir el acceso a Google Sheets.':'Google no completó el inicio de sesión ('+r.error+').',{label:'Intentar de nuevo',fn:signIn});return}
+ token=r.access_token;tokenExp=Date.now()+((+r.expires_in||3600)-60)*1000;try{localStorage.setItem('mf-matriz-google','1')}catch(e){}
+ setAuth(true);msg('');fetchNow();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)fetchNow()},120000)}
+function signIn(){if(!tc){msg('Google todavía está cargando. Espera un segundo e inténtalo otra vez.');return}tc.requestAccessToken({prompt:token?'':''})}
+function signOut(){if(token&&window.google)google.accounts.oauth2.revoke(token,()=>{});token=null;clearInterval(timer);tasks=[];render();setAuth(false);$('sync').textContent='Sin conectar.';try{localStorage.removeItem('mf-matriz-google')}catch(e){}msg('Saliste de tu cuenta de Google.',{label:'Entrar con Google',fn:signIn})}
+function initGoogle(){if(!CLIENT_ID){$('signin').hidden=true;msg('Falta configurar el ID de cliente de Google (CLIENT_ID) en el código de esta página.');$('sync').textContent='Sin configurar.';return}
+ if(!(window.google&&google.accounts&&google.accounts.oauth2)){setTimeout(initGoogle,300);return}
+ tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:onToken,error_callback:e=>{$('sync').textContent='Inicio de sesión cancelado.';if(e&&e.type==='popup_failed_to_open')msg('Tu navegador bloqueó la ventana de Google. Permite ventanas emergentes para este sitio y vuelve a intentarlo.',{label:'Entrar con Google',fn:signIn})}});
+ let seen=false;try{seen=!!localStorage.getItem('mf-matriz-google')}catch(e){}
+ msg(seen?'Entra con tu cuenta de Google para cargar tus tareas.':'Entra con la cuenta de Google que tiene acceso a la hoja del plan. La hoja no se publica: solo tú la ves.',{label:'Entrar con Google',fn:signIn})}
+$('signin').addEventListener('click',signIn);$('signout').addEventListener('click',signOut);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token)fetchNow()});
+document.addEventListener('change',e=>{const s=e.target;if(s.matches('select[data-row]'))save(+s.dataset.row,s.dataset.k==='estado'?'estado':'prio',s.value);if(s.id==='showDone')render()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){month=b.dataset.m;render()}});
 $('q').addEventListener('input',render);$('days').addEventListener('input',render);$('reload').addEventListener('click',fetchNow);
 trial();render();
-{const p=new URLSearchParams(location.search).get('csv');src=(p&&okUrl(p))?p:store.get(KEY);const ed=store.get(KEY2);$('csvUrl').value=src;$('editUrl').value=ed;setEdit(ed);if(src)start();else{$('cfg').hidden=false}}
-
+initGoogle();
 }
-</script></body></html>
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer></script></body></html>
